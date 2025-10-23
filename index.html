@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Guess and Download</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117; /* Dark background */
+        }
+        /* Custom CSS for Confetti */
+        .confetti-piece {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: #ffcc00; /* Yellow */
+            opacity: 0;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: fall linear forwards;
+        }
+
+        @keyframes fall {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+
+        /* Modal styling */
+        .modal {
+            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+            transform: translateY(-20px);
+            opacity: 0;
+            pointer-events: none;
+        }
+        .modal.open {
+            opacity: 1;
+            transform: translateY(0);
+            pointer-events: auto;
+        }
+
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Main Application Card -->
+    <div id="main-app" class="bg-gray-800 p-8 md:p-10 rounded-xl shadow-2xl w-full max-w-sm border border-yellow-500/50">
+        <h1 class="text-3xl font-bold text-center mb-6 text-yellow-400">The Secret Number Game</h1>
+
+        <p class="text-gray-300 text-center mb-6">
+            Enter a number between 1 and 100.
+            <span class="block text-sm text-gray-500 mt-1">Hint: It's the answer to the Ultimate Question.</span>
+        </p>
+
+        <!-- Input and Button -->
+        <div class="flex flex-col space-y-4">
+            <input
+                type="number"
+                id="numberInput"
+                placeholder="Type your guess here"
+                class="w-full px-4 py-3 bg-gray-700 text-white border-2 border-gray-600 focus:border-yellow-500 rounded-lg shadow-inner transition duration-150 text-lg"
+                min="1"
+                max="100"
+            >
+            <button
+                id="submitButton"
+                onclick="checkGuess()"
+                class="w-full bg-yellow-600 hover:bg-yellow-500 text-gray-900 font-bold py-3 rounded-lg shadow-lg transform transition duration-150 hover:scale-[1.02] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-yellow-500 focus:ring-opacity-50"
+            >
+                Submit Guess
+            </button>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal (Hidden initially) -->
+    <div id="confirmationModal" class="modal fixed inset-0 flex items-center justify-center p-4 bg-black bg-opacity-70 backdrop-blur-sm z-50">
+        <div class="bg-white p-8 rounded-xl shadow-2xl max-w-md w-full text-center">
+            <svg class="w-20 h-20 text-green-500 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <h2 class="text-3xl font-extrabold text-gray-900 mb-3">Congratulations!</h2>
+            <p class="text-gray-600 mb-6">
+                That is the correct number! You've unlocked the secret data document.
+            </p>
+
+            <button
+                id="downloadButton"
+                onclick="downloadConfirmationDocument()"
+                class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-lg shadow-md transform transition duration-150 hover:scale-[1.02] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-green-500 focus:ring-opacity-50"
+            >
+                Download Confirmation Document (.txt)
+            </button>
+            <button
+                onclick="resetGame()"
+                class="w-full mt-3 text-sm text-gray-500 hover:text-gray-700 transition duration-150"
+            >
+                Close and Try Again
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- Configuration ---
+        const CORRECT_NUMBER = 2621; // Updated to 2621 as requested
+        const MODAL = document.getElementById('confirmationModal');
+        const INPUT = document.getElementById('numberInput');
+
+        /**
+         * Checks the user's guess against the correct number.
+         */
+        function checkGuess() {
+            const inputValue = INPUT.value.trim();
+            const guess = parseInt(inputValue, 10);
+
+            // Note: I'm leaving the input min/max attributes at 1-100 for visual consistency,
+            // but the actual validation check here should allow the new, larger number.
+            // If the user can type 2621, we should allow it.
+            if (isNaN(guess) || guess < 1) {
+                showMessageBox('Invalid Input', 'Please enter a valid number.', 'text-red-500');
+                return;
+            }
+
+            if (guess === CORRECT_NUMBER) {
+                showConfetti();
+                openModal();
+            } else {
+                showMessageBox('Incorrect Guess', `Sorry, ${guess} is not the secret number. Try again!`, 'text-yellow-500');
+            }
+        }
+
+        /**
+         * Opens the success modal.
+         */
+        function openModal() {
+            MODAL.classList.add('open');
+            document.body.classList.add('overflow-hidden');
+        }
+
+        /**
+         * Closes the success modal and resets the input.
+         */
+        function resetGame() {
+            MODAL.classList.remove('open');
+            document.body.classList.remove('overflow-hidden');
+            INPUT.value = '';
+        }
+
+        /**
+         * Creates a simple, temporary message box on the screen instead of using alert().
+         */
+        function showMessageBox(title, message, titleColorClass) {
+            let msgBox = document.getElementById('message-box');
+            if (!msgBox) {
+                msgBox = document.createElement('div');
+                msgBox.id = 'message-box';
+                msgBox.className = 'fixed top-4 right-4 z-50 p-4 rounded-lg shadow-xl text-white transform transition-all duration-300 ease-out flex items-center space-x-3';
+                document.body.appendChild(msgBox);
+            }
+
+            msgBox.innerHTML = `
+                <div class="${titleColorClass} font-bold text-lg">${title}</div>
+                <div class="text-sm text-gray-200">${message}</div>
+            `;
+            msgBox.style.backgroundColor = '#1f2937';
+            msgBox.style.transform = 'translateY(0)';
+            msgBox.style.opacity = '1';
+
+            setTimeout(() => {
+                msgBox.style.transform = 'translateY(-100px)';
+                msgBox.style.opacity = '0';
+            }, 3000);
+        }
+
+
+        // --- Confetti Effect Logic ---
+
+        /**
+         * Generates and animates 50 confetti pieces.
+         */
+        function showConfetti() {
+            const confettiContainer = document.createElement('div');
+            confettiContainer.id = 'confetti-container';
+            confettiContainer.style.position = 'fixed';
+            confettiContainer.style.top = '0';
+            confettiContainer.style.left = '0';
+            confettiContainer.style.width = '100%';
+            confettiContainer.style.height = '100%';
+            confettiContainer.style.overflow = 'hidden';
+            confettiContainer.style.zIndex = '1000';
+            document.body.appendChild(confettiContainer);
+
+            const colors = ['#ffcc00', '#ff66b2', '#00ccff', '#66ff66', '#ff9933', '#ffffff'];
+
+            for (let i = 0; i < 50; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                piece.style.left = `${Math.random() * 100}vw`;
+                piece.style.top = `${Math.random() * -20}vh`; // Start above the screen
+                piece.style.width = `${5 + Math.random() * 5}px`;
+                piece.style.height = piece.style.width;
+                piece.style.animationDuration = `${2 + Math.random() * 3}s`; // 2s to 5s fall time
+                piece.style.animationDelay = `${Math.random() * 0.5}s`;
+                piece.style.borderRadius = `${Math.random() > 0.5 ? '50%' : '2px'}`;
+                piece.style.transform = `rotate(${Math.random() * 360}deg)`;
+
+                confettiContainer.appendChild(piece);
+            }
+
+            // Clean up the confetti after the animation is done
+            setTimeout(() => {
+                confettiContainer.remove();
+            }, 5000);
+        }
+
+        // --- Document Generation Logic ---
+
+        /**
+         * Creates and downloads a confirmation document (.txt) with dynamic details.
+         */
+        function downloadConfirmationDocument() {
+            // Get dynamic information
+            const timestamp = new Date().toLocaleString();
+            const userAgent = navigator.userAgent;
+            const screenResolution = `${window.screen.width}x${window.screen.height}`;
+            const clientTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+            // NOTE: Directly retrieving the public IP address is impossible in client-side JavaScript
+            // without an external service call. We use a placeholder and relevant local data.
+            const ipAddressPlaceholder = '203.0.113.42 (Placeholder/Private)';
+
+            const documentContent = `
+=============================================
+ GUESSING GAME SUCCESS CONFIRMATION
+=============================================
+
+STATUS: Correct Answer Guessed!
+SECRET NUMBER: ${CORRECT_NUMBER}
+MESSAGE: Congratulations, you are a master of trivia!
+
+--- TRANSACTION DETAILS ---
+Timestamp (Local): ${timestamp}
+Client Timezone: ${clientTimezone}
+Client IP (Placeholder): ${ipAddressPlaceholder}
+
+--- CLIENT ENVIRONMENT DATA ---
+User Agent: ${userAgent}
+Screen Resolution: ${screenResolution}
+
+=============================================
+This document confirms a successful action on ${new URL(document.URL).hostname}.
+`;
+            // Create a Blob from the content
+            const blob = new Blob([documentContent], { type: 'text/plain;charset=utf-8' });
+
+            // Create a temporary link element for download
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `Confirmation_Success_${new Date().toISOString().slice(0, 10)}.txt`;
+
+            // Append to body, click, and remove
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            // Optional: Close modal after download is initiated
+            resetGame();
+        }
+
+        // Event listener for Enter key on the input field
+        INPUT.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                checkGuess();
+            }
+        });
+
+    </script>
+</body>
+</html>
